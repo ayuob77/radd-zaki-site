@@ -225,8 +225,8 @@ function openDemoForm(slug){
   $('f_icon').value = d ? (d.icon || '') : '';
   $('f_sort').value = d ? (d.sort || 0) : 0;
   $('f_hello').value = d ? (d.hello || '') : '';
-  $('f_chips').value = d ? (d.chips || []).join('\n') : '';
-  $('f_facts').value = d ? (d.facts || []).join('\n') : '';
+  $('f_chips').value = d ? (d.chips || []).join('\\n') : '';
+  $('f_facts').value = d ? (d.facts || []).join('\\n') : '';
   $('f_source').value = d ? (d.source || '') : '';
   $('f_info').value = d ? (d.info || '') : '';
   $('f_name').focus();
@@ -235,7 +235,7 @@ $('addDemoBtn').addEventListener('click', function(){ openDemoForm(null); });
 $('cancelDemoBtn').addEventListener('click', function(){ $('demoForm').hidden = true; });
 $('saveDemoBtn').addEventListener('click', function(){
   $('demoErr').textContent = '';
-  var lines = function(id){ return $(id).value.split('\n').map(function(x){ return x.trim(); }).filter(Boolean); };
+  var lines = function(id){ return $(id).value.split('\\n').map(function(x){ return x.trim(); }).filter(Boolean); };
   var body = {
     slug: $('f_slug').value.trim(), name: $('f_name').value.trim(), short: $('f_short').value.trim(),
     city: $('f_city').value.trim(), bot: $('f_bot').value.trim(), icon: $('f_icon').value.trim(),
@@ -269,7 +269,7 @@ function renderContent(){
       + '<label>الاشتراك الشهري (ر.س)<input data-pi="' + i + '" data-pf="monthly" value="' + esc(p.monthly) + '"></label>'
       + '<label class="chk"><input type="checkbox" data-pi="' + i + '" data-pf="featured"' + (p.featured ? ' checked' : '') + '> باقة مميزة (الأكثر طلباً)</label>'
       + '</div>'
-      + '<label>ما تشمله الباقة (سطر لكل ميزة)<textarea data-pi="' + i + '" data-pf="features" rows="4">' + esc((p.features || []).join('\n')) + '</textarea></label>'
+      + '<label>ما تشمله الباقة (سطر لكل ميزة)<textarea data-pi="' + i + '" data-pf="features" rows="4">' + esc((p.features || []).join('\\n')) + '</textarea></label>'
       + '</div>';
   }
   $('pricingEd').innerHTML = h;
@@ -302,7 +302,7 @@ function syncBenefit(el){
 $('saveContentBtn').addEventListener('click', function(){
   $('contentErr').textContent = '';
   var payload = { pricing: { plans: S.pricing.plans.map(function(p){
-    return { name: p.name, setup: p.setup, monthly: p.monthly, featured: !!p.featured, features: String(p.features || '').split('\n').map(function(x){ return x.trim(); }).filter(Boolean) };
+    return { name: p.name, setup: p.setup, monthly: p.monthly, featured: !!p.featured, features: String(p.features || '').split('\\n').map(function(x){ return x.trim(); }).filter(Boolean) };
   }) }, benefits: { cards: S.benefits.cards } };
   api('/api/admin/content', { method:'PUT', body: payload })
     .then(function(){ $('contentErr').style.color = '#14B8A6'; $('contentErr').textContent = 'تم الحفظ ✓'; setTimeout(function(){ $('contentErr').textContent = ''; $('contentErr').style.color = ''; }, 2500); })
