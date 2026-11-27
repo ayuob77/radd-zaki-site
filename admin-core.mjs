@@ -1073,6 +1073,7 @@ export async function serveHome(request, env) {
   const annHtml = renderAnnouncementHtml(site.announcement);
   const sectorsHtml = renderSectorsSectionHtml(site.sectors);
   const faqHtml = renderFaqSectionHtml(site.faq);
+  let footerUlIdx = 0;
 
   const rewriter = new HTMLRewriter()
     .on("header.site-header .header-actions a.btn-primary", {
@@ -1231,8 +1232,9 @@ export async function serveHome(request, env) {
     .on("footer.site-footer .about", {
       element(e) { e.setInnerContent(esc(site.footer?.about || ""), { html: true }); },
     })
-    .on("footer.site-footer .footer-grid > .footer-col:last-child ul", {
+    .on("footer.site-footer .footer-col ul", {
       element(e) {
+        if (++footerUlIdx !== 2) return;
         let items = `<li><a href="mailto:${esc(email)}">${svgIcon("mail")}<bdi dir="ltr">${esc(email)}</bdi></a></li>`;
         items += `<li><span class="muted">أو على تلجرام:</span></li>`;
         items += `<li><a href="${esc(tgUrl)}" target="_blank" rel="noopener">${svgIcon("telegram")}<bdi dir="ltr">${esc(tgUrl)}</bdi></a></li>`;
