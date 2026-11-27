@@ -10,6 +10,7 @@ const UPSTREAM = "https://radd-ai.sites.tab.bot";
 const OPS_ORIGIN = "https://order.raddzaki.com";
 // Canonical home: www.raddzaki.com (Ayoub, Nov 5 2026: www looks more professional). Old/alternate hosts — bare raddzaki.com included — 301 here,
 // path and query kept. Not redirected: /api/* (already-open pages keep working) and the ads.txt / app-ads.txt / .well-known files (served on every host).
+import { handleAdmin, serveHome, bumpStats } from "./admin-panel.mjs";
 const SITE = "https://www.raddzaki.com";
 const REDIRECT_HOSTS = new Set(["radd.riyalbyriyal.app", "raddzaki.com", "radd-zaki.pages.dev"]);
 const NO_REDIRECT = /^\/(api\/|\.well-known\/|ads\.txt$|app-ads\.txt$)/;
@@ -50,6 +51,19 @@ function systemFor(key) {
 const DEMO_SLUG = /^[a-z0-9-]{2,60}$/;
 async function loadDemo(env, request, slug) {
   if (!DEMO_SLUG.test(slug)) return null;
+  // النماذج المحفوظة في قاعدة البيانات (من لوحة التحكم) تتفوق على النماذج المرفقة
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare("SELECT name, bot, short, city, icon, hello, chips, facts, source, info FROM rdz_demos WHERE slug = ?").bind(slug).first();
+      if (row) {
+        let chips = [], facts = [];
+        try { chips = JSON.parse(row.chips || "[]"); } catch {}
+        try { facts = JSON.parse(row.facts || "[]"); } catch {}
+        const d = { slug, name: row.name, short: row.short || "", icon: row.icon || "", city: row.city || "", bot: row.bot, hello: row.hello || "", chips, facts, source: row.source || "", info: row.info };
+        return { name: String(row.name).slice(0, 120), bot: String(row.bot || ("مساعد " + row.name)).slice(0, 120), info: String(row.info).slice(0, 8000), d };
+      }
+    } catch { /* الجدول غير موجود بعد أو خلل مؤقت: نرجع للنماذج المرفقة */ }
+  }
   try {
     const r = await env.ASSETS.fetch(new Request(new URL("/demos/" + slug + ".json", request.url).toString()));
     if (!r.ok) return null;
@@ -223,16 +237,18 @@ async function handleChat(request, env) {
   if (raw.length > 20000) return json({ error: "bad_request" }, 400);
   if (!getConfig(env)) {
     let fwd = raw;
+    let statBiz = "";
     try {
       const b0 = JSON.parse(raw);
       const bz = String((b0 && b0.biz) || "");
+      statBiz = bz || "home";
       if (bz.startsWith("d:")) {
         const p = await loadDemo(env, request, bz.slice(2));
         if (!p) return json({ error: "bad_business" }, 400);
         fwd = JSON.stringify({ ...b0, demo: { name: p.name, bot: p.bot, info: p.info } });
       }
     } catch { return json({ error: "bad_request" }, 400); }
-    try { return await relay(request, env, "/api/chat", fwd); }
+    try { const resp = await relay(request, env, "/api/chat", fwd); if (resp.status === 200) bumpStats(env, statBiz || "home"); return resp; }
     catch (e) { return json({ error: "relay_error", reply: "صار ضغط بسيط على النظام، جرّب ترسل رسالتك مرة ثانية 🙏" }, 502); }
   }
   let body; try { body = JSON.parse(raw); } catch { return json({ error: "bad_request" }, 400); }
@@ -252,6 +268,7 @@ async function handleChat(request, env) {
   try {
     const t0 = Date.now();
     const out = await callModel(cfg, sys + langHint(msgs), msgs);
+    bumpStats(env, biz);
     const u = out.usage || {};
     return json({ reply: tidy(out.text) }, 200, { "x-radd-mode": "direct", "x-radd-ms": String(Date.now() - t0), "x-radd-model": out.model, "x-radd-variant": out.variant || "", "x-radd-tokens": [u.promptTokenCount, u.candidatesTokenCount, u.thoughtsTokenCount].join("/") });
   } catch (e) {
@@ -265,6 +282,9 @@ export default {
     if (REDIRECT_HOSTS.has(url.hostname) && !NO_REDIRECT.test(url.pathname)) {
       return new Response(null, { status: 301, headers: { location: SITE + url.pathname + url.search, "cache-control": "public, max-age=600" } });
     }
+    if (url.pathname === "/admin" || url.pathname === "/admin/") return handleAdmin(request, env, url);
+    if (url.pathname.startsWith("/api/admin/")) return handleAdmin(request, env, url);
+    if ((url.pathname === "/" || url.pathname === "/index.html") && request.method === "GET") return serveHome(request, env);
     if (url.pathname === "/api/chat" && request.method === "POST") return handleChat(request, env);
     if (url.pathname === "/api/status") {
       if (getConfig(env)) return json({ ready: true, mode: "direct" });
