@@ -137,9 +137,9 @@ export const DEFAULT_SITE = {
     plans: [
       {
         name: "الأساسية",
-        setup: "100",
-        monthly: "50",
-        currency: "ر.س",
+        setup: "24.99",
+        monthly: "12.99",
+        currency: "$",
         badge: "",
         featured: false,
         active: true,
@@ -154,9 +154,9 @@ export const DEFAULT_SITE = {
       },
       {
         name: "المتقدمة",
-        setup: "200",
-        monthly: "100",
-        currency: "ر.س",
+        setup: "49.99",
+        monthly: "24.99",
+        currency: "$",
         badge: "الأكثر طلباً",
         featured: true,
         active: true,
@@ -171,9 +171,9 @@ export const DEFAULT_SITE = {
       },
       {
         name: "الشاملة",
-        setup: "300",
-        monthly: "150",
-        currency: "ر.س",
+        setup: "79.99",
+        monthly: "39.99",
+        currency: "$",
         badge: "",
         featured: false,
         active: true,
@@ -721,7 +721,7 @@ function mergeSiteDefaults(raw) {
             name: String(p?.name || "").trim().slice(0, 80),
             setup: String(p?.setup ?? "").trim().slice(0, 30),
             monthly: String(p?.monthly ?? "").trim().slice(0, 30),
-            currency: String(p?.currency || "ر.س").trim().slice(0, 16),
+            currency: String(p?.currency || "$").trim().slice(0, 16),
             badge: String(p?.badge ?? "").trim().slice(0, 40),
             featured: !!p?.featured,
             active: p?.active === undefined ? true : !!p.active,
@@ -973,13 +973,18 @@ function renderPlansHtml(plans) {
   const activePlans = (plans || []).filter((p) => p && p.active !== false && p.name);
   return activePlans
     .map((p) => {
-      const cur = esc(p.currency || "ر.س");
+      const rawCur = String(p.currency || "$").trim();
+      const fmtPrice = (val) => {
+        const v = String(val ?? "").trim();
+        if (rawCur === "$") return `<bdi dir="ltr">$${esc(v)}</bdi>`;
+        return `${esc(v)} ${esc(rawCur)}`;
+      };
       const badgeText = p.badge || (p.featured ? "الأكثر طلباً" : "");
       let h = `<article class="plan${p.featured ? " featured" : ""}">`;
       if (badgeText) h += `<span class="badge pill">${svgIcon("sparkle", "ic-sm")}${esc(badgeText)}</span>`;
       h += `<h3 class="h3">${esc(p.name)}</h3>`;
-      h += `<p class="price"><b>${esc(p.setup)} ${cur}</b><span>تجهيز</span></p>`;
-      h += `<p class="monthly">+ ${esc(p.monthly)} ${cur} شهرياً</p><hr>`;
+      h += `<p class="price"><b>${fmtPrice(p.setup)}</b><span>تجهيز</span></p>`;
+      h += `<p class="monthly">+ ${fmtPrice(p.monthly)} شهرياً</p><hr>`;
       h +=
         '<ul class="checklist">' +
         (p.features || [])
