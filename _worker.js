@@ -10,7 +10,7 @@ const UPSTREAM = "https://radd-ai.sites.tab.bot";
 const OPS_ORIGIN = "https://order.raddzaki.com";
 // Canonical home: www.raddzaki.com (Ayoub, Nov 5 2026: www looks more professional). Old/alternate hosts — bare raddzaki.com included — 301 here,
 // path and query kept. Not redirected: /api/* (already-open pages keep working) and the ads.txt / app-ads.txt / .well-known files (served on every host).
-import { handleAdmin, serveHome, bumpStats } from "./admin-panel.mjs";
+import { handleAdmin, serveHome, serveSiteData, bumpStats, getWhatsAppRedirect } from "./admin-panel.mjs";
 const SITE = "https://www.raddzaki.com";
 const REDIRECT_HOSTS = new Set(["radd.riyalbyriyal.app", "raddzaki.com", "radd-zaki.pages.dev"]);
 const NO_REDIRECT = /^\/(api\/|\.well-known\/|ads\.txt$|app-ads\.txt$)/;
@@ -282,10 +282,11 @@ export default {
     if (REDIRECT_HOSTS.has(url.hostname) && !NO_REDIRECT.test(url.pathname)) {
       return new Response(null, { status: 301, headers: { location: SITE + url.pathname + url.search, "cache-control": "public, max-age=600" } });
     }
-    if (url.pathname === "/admin" || url.pathname === "/admin/") return handleAdmin(request, env, url);
+    if (url.pathname === "/admin" || url.pathname === "/admin/" || url.pathname.startsWith("/admin/gauth/")) return handleAdmin(request, env, url);
     if (url.pathname.startsWith("/api/admin/")) return handleAdmin(request, env, url);
     if ((url.pathname === "/" || url.pathname === "/index.html") && request.method === "GET") return serveHome(request, env);
     if (url.pathname === "/api/chat" && request.method === "POST") return handleChat(request, env);
+    if (url.pathname === "/api/site-data" && request.method === "GET") return serveSiteData(request, env);
     if (url.pathname === "/api/status") {
       if (getConfig(env)) return json({ ready: true, mode: "direct" });
       try { const r = await relay(request, env, "/api/status"); const j = await r.json(); return json({ ...j, mode: "relay" }); }
@@ -294,7 +295,7 @@ export default {
     const dm = url.pathname.match(/^\/d\/([a-z0-9-]{2,60})\/?$/);
     if (dm) return demoPage(request, env, dm[1]);
     if (url.pathname === "/demo.html") return new Response("Not found", { status: 404 });
-    if (url.pathname === "/whatsapp" || url.pathname === "/whatsapp/") return Response.redirect(env.WA_LINK || WA_LINK, 302);
+    if (url.pathname === "/whatsapp" || url.pathname === "/whatsapp/") return Response.redirect(await getWhatsAppRedirect(env, WA_LINK), 302);
     // /api/ops/* → orders & bookings engine, server-side. (www.)raddzaki.com pages call the engine directly;
     // other hosts (preview deploys) use this pass-through because the engine's CORS allows raddzaki.com only.
     if (url.pathname.startsWith("/api/ops/") && (request.method === "GET" || request.method === "POST")) {
@@ -304,7 +305,7 @@ export default {
       return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") || "application/json; charset=utf-8", "cache-control": "no-store" } });
     }
     if (url.pathname.startsWith("/api/")) return json({ error: "not_found" }, 404);
-    if (/^\/(setup(\.html)?|_worker\.js)$/.test(url.pathname)) return new Response("Not found", { status: 404 });
+    if (/^\/(setup(\.html)?|_worker\.js|admin-core\.mjs|admin-ui\.mjs|admin-panel\.mjs|gauth\.mjs|wrangler\.toml)$/.test(url.pathname)) return new Response("Not found", { status: 404 });
     return env.ASSETS.fetch(request);
   },
 };
